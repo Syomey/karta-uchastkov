@@ -46,7 +46,14 @@
       ]
     }
   ],
+  "crons": [
+    {"path": "/api/topnlab?action=scheduled", "schedule": "0 0 * * *"}
+  ],
   "functions": {
+    "api/topnlab.mjs": {
+      "includeFiles": "data/*.{js,json}",
+      "maxDuration": 300
+    },
     "api/*.mjs": {
       "includeFiles": "data/*.{js,json}",
       "maxDuration": 60

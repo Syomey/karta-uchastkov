@@ -1279,7 +1279,33 @@ document.getElementById('topnlabImport').onclick=async()=>{
  }catch(e){document.getElementById('editStatus').textContent=e.message+' Нажмите «Загрузить новые из Топнлаба», чтобы продолжить.';}
  finally{topnlabRunning=false;document.getElementById('topnlabImport').disabled=false;document.querySelectorAll('#editForm input,#cloudSave,#editApply').forEach(e=>e.disabled=false);}
 };
-document.getElementById('topnlabReport').onclick=async()=>{try{if(!await editorAskUnlock())return;const data=await topnlabRequest('report');const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='topnlab_import_report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){alert(e.message);}};
+const importReportDialog=document.createElement('dialog');
+importReportDialog.style.cssText='max-width:640px;width:90%;max-height:80dvh;overflow:auto;border-radius:16px;padding:20px';
+document.body.append(importReportDialog);
+document.getElementById('topnlabReport').onclick=async()=>{
+ try{
+  if(!await editorAskUnlock())return;
+  const data=await topnlabRequest('report');
+  const rows=(data.history||[]).map(run=>{
+   const date=run.finishedAt ? new Date(run.finishedAt).toLocaleString('ru-RU') : 'Ранний запуск';
+   const trigger=run.trigger==='scheduled'?'По расписанию':'Вручную';
+   return '<li>'+esc(date)+' · '+trigger+' · добавлено '+Number(run.added||0)
+     +' · контуров найдено '+Number(run.geometryFound||0)+' · без контура '+Number(run.geometryMissing||0)+'</li>';
+  }).join('');
+  const current=data.summary?.phase;
+  const note=current&&current!=='done'&&current!=='idle'?'Текущая загрузка ещё не завершена.':'';
+  importReportDialog.innerHTML='<h2>История загрузок</h2><p>'+note+'</p>'
+    +(rows?'<ul>'+rows+'</ul>':'<p>Завершённых загрузок пока нет.</p>')
+    +'<button type="button" data-download>Скачать отчёт JSON</button> <button type="button" data-close>Закрыть</button>';
+  importReportDialog.querySelector('[data-close]').onclick=()=>importReportDialog.close();
+  importReportDialog.querySelector('[data-download]').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='topnlab_import_report.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  importReportDialog.showModal();
+ }catch(e){alert(e.message);}
+};
 loadCloud();
 </script>
 </body>
