@@ -1019,7 +1019,13 @@ function apply(){
   visibleObjects = shown;
   renderTerritories(shown);
   const onMap = shown.filter(d=>layers.has(d.cad)).length;
-  stat.textContent = `Показано ${shown.length} из ${DATA.length}, на карте ${onMap}. Данные на ${BUILT}.`;
+  const metadata=window.REGISTRY_META||{};
+  const formatDate=value=>Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}) : null;
+  const updated=formatDate(metadata.updatedAt);
+  const checked=formatDate(metadata.checkedAt);
+  const dates=[updated?'Реестр обновлён '+updated:'Сборка '+BUILT,checked?'Проверка Топнлаба '+checked:null].filter(Boolean).join('. ');
+  stat.textContent = `Показано ${shown.length} из ${DATA.length}, на карте ${onMap}. ${dates}.`;
   list.innerHTML = shown.map(d => '<li data-c="'+esc(d.cad)+'" class="'+(layers.has(d.cad)?'':'nomap ')+(selectedCads.has(d.cad)?'picked ':'')+(editorObj===d?'sel':'')+'"><input class="pickCheck" type="checkbox" aria-label="Выбрать '+esc(d.cad)+'" '+(selectedCads.has(d.cad)?'checked':'')+'><span class="dot" style="background:'+colOfPlot(d)+'"></span><span class="c">'+esc(d.cad)+'</span> · '+(positive(d.price)?fmt(d.price/1000)+' тыс. ₽':'—')+'<div class="s">'+esc(territoryName(d.sheet))+(d.vill?' · '+esc(d.vill):'')+' · '+sotText(d)+' сот. · '+unitText(d)+(layers.has(d.cad)?(d.point?(d.nspdBoundaryStatus==='no_coordinates'?' · НСПД: без координат границ':' · без границ, точка'):''):(d.bad?' · номер с ошибкой':' · нет в НСПД'))+'</div></li>').join('');
   updateSelectionUI();
   if (document.getElementById("compareDialog").open) renderComparison();

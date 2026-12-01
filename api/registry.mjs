@@ -1,4 +1,4 @@
-import {fields,authorized,sameOrigin,state,write,merged,publicObject,token,snapshot,read} from '../lib/store.mjs';
+import {fields,authorized,sameOrigin,state,write,merged,registryDates,publicObject,token,snapshot,read} from '../lib/store.mjs';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Robots-Tag','noindex, nofollow');
  const action=req.query.action||'load';
@@ -10,7 +10,7 @@ export default async function handler(req,res){
  }
  if(!authorized(req))return res.status(401).json({error:'Требуется вход в карту.'});
  const owner=authorized(req,true)&&!!process.env.EDITOR_PASSWORD&&req.headers['x-editor-password']===process.env.EDITOR_PASSWORD;
- if(action==='objects'&&req.method==='GET'){const {data:s}=await state();res.setHeader('Content-Type','application/javascript; charset=utf-8');return res.send('window.OBJECTS='+JSON.stringify(merged(s))+';');}
+ if(action==='objects'&&req.method==='GET'){const {data:s}=await state();res.setHeader('Content-Type','application/javascript; charset=utf-8');return res.send('window.OBJECTS='+JSON.stringify(merged(s))+';window.REGISTRY_META='+JSON.stringify(registryDates(s))+';');}
  if(action==='owner')return res.status(owner?200:403).json({owner});
  const r=await state(),s=r.data;
  if(req.method==='GET'){
