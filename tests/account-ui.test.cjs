@@ -8,6 +8,7 @@ const users=[
  {id:'disabled',role:'agent',name:'Вера',email:'vera@test.ru',enabled:false,activated:true}
 ];
 const calls=[],errors=[];
+const accessRequests=[{id:'request1',name:'Новый коллега',email:'colleague@test.ru',comment:'<img src=x> Отдел',createdAt:'2026-12-02T10:00:00Z',status:'pending'}];
 const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
 async function main(){
  const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error));
@@ -19,6 +20,12 @@ async function main(){
    let result={ok:true};
    if(action==='me')result={owner:true,mailReady:true,user:users[0]};
    if(action==='users')result={users:structuredClone(users)};
+   if(action==='access-requests')result={requests:structuredClone(accessRequests)};
+   if(action==='review-request'){
+    const entry=accessRequests.find(item=>item.id===body.id);entry.status=body.decision==='approve'?'approved':'rejected';
+    if(body.decision==='approve')users.push({id:'approved',role:'agent',name:entry.name,email:entry.email,enabled:true,activated:false});
+    result={ok:true,message:'Заявка одобрена. Письмо отправлено.'};
+   }
    if(action==='access')users.find(user=>user.id===body.id).enabled=body.enabled;
    if(action==='invite'){
     users.push({id:'failed',role:'agent',name:body.name,email:body.email,enabled:true,activated:false});
@@ -29,7 +36,7 @@ async function main(){
  }});
  try{
   await settle();const {document,Event}=dom.window;const get=id=>document.getElementById(id);
-  const cards=()=>[...document.querySelectorAll('.user-card')];
+  const cards=()=>[...document.querySelectorAll('#users .user-card')];
   assert.equal(cards().length,3);assert.equal(get('owner').hidden,false);
   assert.match(get('userCount').textContent,/3 из 3/);
   document.querySelector('[data-filter="pending"]').click();assert.equal(cards().length,1);assert.match(cards()[0].textContent,/Борис/);
@@ -46,8 +53,14 @@ async function main(){
   anna().querySelector('button').click();await settle();assert.equal(users[1].enabled,true);
   const form=document.querySelector('[data-action="invite"]');form.elements.name.value='Новый агент';form.elements.email.value='new@test.ru';form.dispatchEvent(new Event('submit',{cancelable:true}));await settle();
   assert(cards().some(card=>card.textContent.includes('new@test.ru')));assert.match(get('status').textContent,/не отправлено/);
+  assert.equal(get('requestCount').textContent,'1');assert.equal(get('accessRequests').querySelector('img'),null);
+  get('accessRequests').querySelector('button.primary').click();await settle();
+  assert.equal(accessRequests[0].status,'approved');assert.equal(get('requestCount').textContent,'0');
+  assert(cards().some(card=>card.textContent.includes('colleague@test.ru')));
+  get('requestFilter').value='approved';get('requestFilter').dispatchEvent(new Event('change'));
+  assert.match(get('accessRequests').textContent,/Одобрена/);assert.equal(get('accessRequests').querySelector('button'),null);
   assert.equal(errors.length,0,String(errors));
-  console.log('PASS user search, combined status filters, counts, access confirmation/cancellation, enable and failed-invite visibility');
+  console.log('PASS user search, status filters, access confirmation, failed-invite visibility and request approval/history');
  }finally{dom.window.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

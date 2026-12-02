@@ -13,6 +13,7 @@ button[aria-busy="true"]::after{content:"";position:absolute;right:11px;top:calc
 @media(max-width:480px){main{margin:12px auto;padding:14px}section{padding:18px}button,a.action{padding-inline:28px;max-width:100%}#owner>p:has(button){display:flex;flex-wrap:wrap;gap:8px}article button{margin:6px 6px 0 0}}
 @media(prefers-reduced-motion:reduce){button,a.action{transition:none!important;transform:none!important}button[aria-busy="true"]::after{animation:none}}
 main{max-width:980px}input{min-width:0;box-sizing:border-box}input:focus-visible,summary:focus-visible{outline:3px solid #6baf85;outline-offset:3px}#status:empty{display:none}
+textarea,select{font:inherit;padding:10px;border:1px solid #bccdc1;border-radius:8px;max-width:100%;box-sizing:border-box}textarea{resize:vertical;min-height:84px}#requestAccess{max-width:540px}.request-panel{margin:18px 0;padding:16px;background:#f8fbf8;border:1px solid #d5dfd8;border-radius:12px}.request-panel h3{margin:0}.request-panel .manage-heading label{font-size:13px}.request-comment{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;grid-column:1/-1;color:#55685d;margin:0}.request-date{font-size:12px;color:#55685d}.request-panel .user-actions{grid-column:1/-1;justify-content:flex-start}.user-state.rejected{background:#f9e8e4;color:#924335}
 .manage-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.manage-heading h2{margin:0}.manage-heading p{margin:4px 0 0;color:#55685d;font-size:14px}
 .invite-panel{margin:18px 0;border:1px solid #d5dfd8;border-radius:10px;background:#f8fbf8}.invite-panel summary{cursor:pointer;padding:14px;font-weight:600}.invite-panel form{padding:0 14px 14px;max-width:none;grid-template-columns:1fr 1fr;align-items:end}.invite-panel form button{justify-self:start;grid-column:1/-1}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.filters button{font-size:14px;padding:8px 13px;gap:8px;box-shadow:none}.filters button[aria-pressed="true"]{background:#245d40;color:white;border-color:#245d40}.filters span{background:#20332a12;border-radius:20px;padding:1px 7px;font-size:12px}.filters button[aria-pressed="true"] span{background:#ffffff26}
@@ -23,12 +24,14 @@ dialog{max-width:440px;width:calc(100% - 48px);box-sizing:border-box;border:1px 
 @media(max-width:480px){.invite-panel form{grid-template-columns:1fr}.search-row{align-items:stretch;flex-direction:column}.search-row button{align-self:flex-end}.filters{gap:6px}.filters button{padding:8px 11px}.user-card{gap:10px}.user-actions button{flex:1}.mail-tools p:last-child button{width:100%}.user-state{max-width:110px;text-align:center}}
 </style></head>
 <body><main><h1>МакроКарта Участков</h1><p id="status" role="status" aria-live="polite"></p>
-<section id="guest"><h2>Вход в карту</h2><form id="login"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><button class="primary">Войти</button></form><p><button id="forgot">Забыли пароль?</button></p><small>Доступ предоставляется по приглашению владельца.</small><p><a href="/api/auth?action=owner-login">Первый вход владельца</a></p></section>
+<section id="guest"><h2>Вход в карту</h2><form id="login"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><button class="primary">Войти</button></form><p><button id="forgot">Забыли пароль?</button></p><small>Доступ предоставляется после одобрения владельцем.</small><p><a href="/api/auth?action=owner-login">Первый вход владельца</a></p></section>
 <section id="recover" hidden><h2>Восстановление пароля</h2><form data-action="recover"><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button>Отправить письмо</button></form></section>
+<section id="requestAccess" hidden><h2>Заявка на доступ</h2><p>Представьтесь, и владелец рассмотрит вашу заявку. После одобрения мы пришлём письмо для установки пароля.</p><form data-action="request-access"><label>Ваше имя<input name="name" maxlength="100" autocomplete="name" required></label><label>Электронная почта<input name="email" type="email" maxlength="254" autocomplete="email" required></label><label>Комментарий для владельца <small>Например, ваш отдел или агентство. Необязательно.</small><textarea name="comment" maxlength="500"></textarea></label><button class="primary">Отправить заявку</button></form><small>Доступ предоставляется после одобрения владельцем.</small></section>
 <section id="password" hidden><h2>Задать пароль</h2><form data-action="password"><label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Повторите пароль<input type="password" name="confirm" autocomplete="new-password" required></label><button class="primary">Сохранить пароль</button></form><small>От 12 до 128 символов.</small></section>
 <section id="profile" hidden><h2>Личный кабинет</h2><p id="identity"></p><nav><a class="action" href="/">Открыть карту</a><button id="logout">Выйти</button></nav></section>
 <section id="owner" hidden>
  <div class="manage-heading"><div><h2>Управление пользователями</h2><p>Приглашайте агентов и управляйте доступом к карте.</p></div><button id="refreshUsers">Обновить список</button></div>
+ <div class="request-panel"><div class="manage-heading"><h3>Заявки на доступ <span id="requestCount">0</span></h3><label>Показать<select id="requestFilter"><option value="pending">Новые</option><option value="all">Все заявки</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option></select></label></div><div id="accessRequests" aria-live="polite"></div></div>
  <details class="invite-panel" id="invitePanel"><summary>Пригласить агента</summary><form data-action="invite"><label>Имя агента<input name="name" maxlength="100" autocomplete="name"></label><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button class="primary">Отправить приглашение</button></form></details>
  <div class="filters" role="group" aria-label="Статус доступа"><button data-filter="all" aria-pressed="true">Все <span>0</span></button><button data-filter="active" aria-pressed="false">Активированы <span>0</span></button><button data-filter="pending" aria-pressed="false">Ждут активации <span>0</span></button><button data-filter="disabled" aria-pressed="false">Отключены <span>0</span></button></div>
  <div class="search-row"><label>Поиск пользователя<input id="userSearch" type="search" placeholder="Имя или электронная почта" autocomplete="off"></label><button id="clearUsers">Сбросить</button></div>
@@ -47,13 +50,40 @@ async function request(action,body){
 }
 function showError(error){el('status').textContent=error.message;}
 function busy(button,value){button.disabled=value;button.setAttribute('aria-busy',String(value));}
-let agentUsers=[],userFilter='all',pendingAccess=null;
+let agentUsers=[],accessRequests=[],userFilter='all',pendingAccess=null;
 const userState=user=>!user.enabled?'disabled':user.activated?'active':'pending';
 function node(tag,className,text){const item=document.createElement(tag);if(className)item.className=className;if(text!==undefined)item.textContent=text;return item;}
 async function changeAccess(user,button){
  busy(button,true);
  try{await request('access',{id:user.id,enabled:!user.enabled});el('status').textContent=user.enabled?'Доступ отключён. Сеансы агента завершены.':'Доступ включён.';await refresh();}
  catch(e){showError(e);}finally{busy(button,false);}
+}
+function renderRequests(){
+ el('requestCount').textContent=accessRequests.filter(item=>item.status==='pending').length;
+ el('accessRequests').replaceChildren();
+ const filter=el('requestFilter').value;
+ const items=accessRequests.filter(item=>filter==='all'||item.status===filter).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+ if(!items.length){el('accessRequests').append(node('p','access-note',filter==='pending'?'Новых заявок пока нет.':'Заявок с таким статусом пока нет.'));return;}
+ for(const item of items){
+  const row=node('article','user-card');const identity=node('div','user-info');identity.append(node('div','user-name',item.name),node('div','user-email',item.email),node('div','request-date',new Date(item.createdAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК'));
+  row.append(identity,node('span','user-state '+(item.status==='approved'?'active':item.status),item.status==='pending'?'На рассмотрении':item.status==='approved'?'Одобрена':'Отклонена'));
+  if(item.comment)row.append(node('p','request-comment',item.comment));
+  if(item.status==='pending'){
+   const actions=node('div','user-actions');
+   for(const decision of ['approve','reject']){
+    const button=node('button',decision==='approve'?'primary':'danger',decision==='approve'?'Одобрить и отправить письмо':'Отклонить');
+    button.setAttribute('aria-label',button.textContent+': '+item.email);
+    button.onclick=async()=>{
+     for(const control of actions.querySelectorAll('button'))control.disabled=true;busy(button,true);
+     try{const result=await request('review-request',{id:item.id,decision});el('status').textContent=result.message;}
+     catch(error){showError(error);}
+     finally{try{await refresh();}catch(error){showError(error);}for(const control of actions.querySelectorAll('button'))control.disabled=false;busy(button,false);}
+    };actions.append(button);
+   }
+   row.append(actions);
+  }
+  el('accessRequests').append(row);
+ }
 }
 function renderUsers(){
  const search=el('userSearch').value.trim().toLocaleLowerCase('ru');
@@ -79,14 +109,17 @@ async function refresh(){
  const me=await request('me');
  el('guest').hidden=!!me.user||!!token;el('password').hidden=!token;el('profile').hidden=!me.user;
  el('owner').hidden=!me.owner;el('bootstrap').hidden=true;
+ if(me.user||token)el('requestAccess').hidden=true;
  if(me.user)el('identity').textContent=me.user.email+(me.owner?' · Владелец':' · Агент');
  if(me.owner){
   el('mailStatus').textContent=me.mailReady?'Настройки почты заполнены. Подключение можно проверить кнопкой ниже.':'Для отправки писем требуется заполнить все настройки почты.';
   const {users}=await request('users');el('bootstrap').hidden=users.some(u=>u.role==='owner');
   agentUsers=users.filter(user=>user.role==='agent');renderUsers();
+  const result=await request('access-requests');accessRequests=result.requests||[];renderRequests();
  }
 }
 el('userSearch').oninput=renderUsers;
+el('requestFilter').onchange=renderRequests;
 for(const button of document.querySelectorAll('[data-filter]'))button.onclick=()=>{userFilter=button.dataset.filter;renderUsers();};
 el('clearUsers').onclick=()=>{el('userSearch').value='';userFilter='all';renderUsers();el('userSearch').focus();};
 el('refreshUsers').onclick=async()=>{busy(el('refreshUsers'),true);try{await refresh();}catch(e){showError(e);}finally{busy(el('refreshUsers'),false);}};
@@ -94,6 +127,7 @@ el('accessDialog').onclose=()=>{const pending=pendingAccess;pendingAccess=null;i
 el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');busy(button,true);try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{busy(button,false);}};
 el('mailTest').onclick=async()=>{const button=el('mailTest');busy(button,true);el('status').textContent='Отправляем пробное письмо…';try{const result=await request('mail-test',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(button,false);}};
 el('forgot').onclick=()=>{el('recover').hidden=false;};
+const accessRequestButton=node('button','','Подать заявку на доступ');accessRequestButton.id='showRequest';accessRequestButton.onclick=()=>{el('requestAccess').hidden=false;el('requestAccess').querySelector('input').focus();};el('guest').append(accessRequestButton);
 el('mailCheck').onclick=async()=>{const button=el('mailCheck');busy(button,true);el('status').textContent='Проверяем соединение и вход в почту…';try{const result=await request('mail-check',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(button,false);}};
 el('logout').onclick=async()=>{busy(el('logout'),true);try{await request('logout',{});location.reload();}catch(e){showError(e);}finally{busy(el('logout'),false);}};
 for(const form of document.querySelectorAll('form[data-action]'))form.onsubmit=async event=>{

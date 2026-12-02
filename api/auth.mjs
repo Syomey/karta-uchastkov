@@ -19,13 +19,17 @@ export default async function handler(req,res){
     if(!owner)return res.status(403).json({error:'Доступно владельцу.'});
     const {data}=await accounts();return res.json({users:data.users.map(publicUser)});
    }
+   if(action==='access-requests'){
+    if(!owner)return res.status(403).json({error:'Доступно владельцу.'});
+    const {data}=await accounts();return res.json({requests:data.requests||[]});
+   }
    return res.json({user:user?publicUser(user):null,owner,mailReady:mailReady()});
   }
   if(req.method!=='POST')return res.status(405).end();
   if(!sameOrigin(req))return res.status(403).json({error:'Нет доступа.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const email=String(b.email||'').trim().toLowerCase();
-  const rateKey=digest(action+':'+String(req.headers['x-forwarded-for']||'')+':'+email);
+  const rateKey=digest(action+':'+String(req.headers['x-forwarded-for']||'')+':'+(action==='request-access'?'':email));
   await changeAccounts(data=>{
    const now=Date.now();
    data.limits=Object.fromEntries(Object.entries(data.limits||{}).filter(([,v])=>v.expires>now));
@@ -33,6 +37,20 @@ export default async function handler(req,res){
    if(limit.count>=10)throw Error('Слишком много попыток. Повторите через 15 минут.');
    limit.count++;data.limits[rateKey]=limit;
   });
+  if(action==='request-access'){
+   const name=String(b.name||'').trim(),comment=String(b.comment||'').trim();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error('Укажите корректную почту.');
+   if(!name||name.length>100||comment.length>500)throw Error('Укажите имя до 100 символов и комментарий до 500 символов.');
+   await changeAccounts(d=>{
+    if(d.users.some(user=>user.email===email&&user.enabled))return;
+    d.requests||=[];
+    const previous=d.requests.find(item=>item.email===email);
+    if(previous?.status==='pending'||previous&&Date.now()-Date.parse(previous.decidedAt||previous.createdAt)<86400000)return;
+    const entry={id:randomBytes(16).toString('hex'),email,name,comment,status:'pending',createdAt:new Date().toISOString()};
+    if(previous)Object.assign(previous,entry,{decidedAt:null});else d.requests.push(entry);
+   });
+   return res.json({ok:true,message:'Спасибо! Заявка принята к рассмотрению. После одобрения владельцем на указанную почту придёт письмо для доступа к карте. Если доступ уже выдан, воспользуйтесь входом или восстановлением пароля.'});
+  }
   if(action==='login'){
    if(typeof b.password!=='string'||b.password.length>128)throw Error('Проверьте почту и пароль.');
    const {data}=await accounts();const user=data.users.find(u=>u.email===email&&u.enabled);
@@ -71,6 +89,23 @@ export default async function handler(req,res){
    return res.json({ok:true,message:'Запрос принят. Если доступ выдан, вы получите письмо. Если оно не придёт, проверьте спам или обратитесь к владельцу карты.'});
   }
   if(!await authorized(req,true))return res.status(403).json({error:'Доступно владельцу.'});
+  if(action==='review-request'){
+   if(!['approve','reject'].includes(b.decision))throw Error('Выберите одобрение или отклонение.');
+   const result=await changeAccounts(d=>{
+    const entry=(d.requests||[]).find(item=>item.id===b.id);
+    if(!entry||entry.status!=='pending')throw Error('Заявка уже рассмотрена или не найдена. Обновите список.');
+    if(b.decision==='reject'){entry.status='rejected';entry.decidedAt=new Date().toISOString();return null;}
+    let user=d.users.find(item=>item.email===entry.email);
+    if(user?.role==='owner')throw Error('Нельзя изменить доступ владельца через заявку.');
+    if(!user){user={id:randomBytes(16).toString('hex'),email:entry.email,name:entry.name,role:'agent',enabled:true};d.users.push(user);}
+    user.enabled=true;
+    entry.status='approved';entry.decidedAt=new Date().toISOString();
+    return {email:user.email,value:issueToken(d,user.id)};
+   });
+   if(!result)return res.json({ok:true,message:'Заявка отклонена. Доступ к карте не предоставлен.'});
+   try{await sendAccess(result.email,result.value,{approved:true});return res.json({ok:true,message:'Заявка одобрена. Почтовый сервер принял письмо с подтверждением и ссылкой для установки пароля.'});}
+   catch(error){return res.status(503).json({error:'Заявка одобрена, но письмо не отправлено. Повторите отправку из карточки агента. '+mailError(error)});}
+  }
   if(action==='mail-check'){
    try{await verifyMail();return res.json({ok:true,message:'Соединение с почтовым сервером и вход подтверждены. Проверка не отправляет письмо и не подтверждает доставку.'});}
    catch(error){return res.status(503).json({error:mailError(error)});}
