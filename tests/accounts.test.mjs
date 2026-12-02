@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 let saved,version=0;
 const mails=[];
+let mailFailure=null,verifyCalls=0,mailResult=null;
 globalThis.accountFixture={
  read:async()=>saved?{data:structuredClone(saved),etag:String(version)}:null,
  put:async(path,body,options)=>{if(options.ifMatch)assert.equal(options.ifMatch,String(version));saved=JSON.parse(body);version++;},
- nodemailer:{createTransport:()=>({sendMail:async m=>mails.push(m)})}
+ nodemailer:{createTransport:()=>({sendMail:async m=>{if(mailFailure)throw mailFailure;mails.push(m);return mailResult||{accepted:[m.to]};},verify:async()=>{verifyCalls++;if(mailFailure)throw mailFailure;return true;},close(){}})}
 };
 const code=fs.readFileSync(new URL('../lib/accounts.mjs',import.meta.url),'utf8')
  .replace(/^import .*nodemailer.*;$/m,'const {nodemailer}=globalThis.accountFixture;')
@@ -16,6 +17,7 @@ globalThis.authFixture={...logic,sameOrigin:req=>!req.headers.origin||req.header
 const source=fs.readFileSync(new URL('../api/auth.mjs',import.meta.url),'utf8').replace(/^import[^\n]*\n/gm,'');
 const {default:handler}=await import('data:text/javascript;base64,'+Buffer.from("import {randomBytes} from 'node:crypto';\nconst {"+Object.keys(globalThis.authFixture).join(',')+'}=globalThis.authFixture;\n'+source).toString('base64'));
 process.env.SMTP_HOST='mail.test';process.env.MAIL_FROM='map@map.test';process.env.APP_ORIGIN='https://map.test';
+process.env.SMTP_USER='map@map.test';process.env.SMTP_PASSWORD='fixture-only';
 async function call(action,body,headers={}){
  const req={query:{action},method:body?'POST':'GET',body,headers};
  const res={code:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(c){this.code=c;return this;},json(data){this.data=data;return this;},end(){},send(){}};
@@ -48,4 +50,20 @@ assert.equal((await call('login',{email:'agent@test.ru',password:'new-password-1
 assert.equal((await call('logout',{}, {cookie,origin:'https://evil.test'})).code,403);
 assert(!JSON.stringify((await call('users',null,{authorization:'owner'})).data).includes('password'));
 assert(!saved.users.some(u=>u.password==='new-password-123'));
+assert.equal((await call('mail-check',{})).code,403);
+assert.equal((await call('mail-check',{}, {cookie})).code,403);
+const count=mails.length;
+assert.equal((await call('mail-check',{}, {authorization:'owner'})).code,200);
+assert.equal(verifyCalls,1);assert.equal(mails.length,count);
+delete process.env.SMTP_PASSWORD;
+assert.equal((await call('me')).data.mailReady,false);
+assert.equal((await call('mail-check',{}, {authorization:'owner'})).code,503);
+process.env.SMTP_PASSWORD='fixture-only';
+mailFailure=Object.assign(Error('Sensitive SMTP response'),{code:'EAUTH',responseCode:535,command:'AUTH PLAIN sensitive'});
+const failure=await call('invite',{email:'failure@test.ru'},{authorization:'owner'});
+assert.equal(failure.code,503);assert.match(failure.data.error,/Яндекс отклонил вход/);assert(!failure.data.error.includes('Sensitive'));
+assert.equal((await call('recover',{email:'agent@test.ru'})).code,200);
+assert.equal((await call('recover',{email:'unknown@test.ru'})).code,200);
+mailFailure=null;mailResult={accepted:[],rejected:['failure@test.ru']};
+assert.equal((await call('invite',{email:'failure@test.ru'},{authorization:'owner'})).code,503);
 console.log('PASS invitation, activation, password hashing, one-time tokens, sessions, role isolation, revocation, recovery and CSRF');

@@ -1,6 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {authorized,sameOrigin} from '../lib/store.mjs';
-import {accounts,account,changeAccounts,hashPassword,checkPassword,digest,cookie,publicUser,issueToken,sendAccess} from '../lib/accounts.mjs';
+import {accounts,account,changeAccounts,hashPassword,checkPassword,digest,cookie,publicUser,issueToken,sendAccess,mailReady,verifyMail,mailError} from '../lib/accounts.mjs';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -19,7 +19,7 @@ export default async function handler(req,res){
     if(!owner)return res.status(403).json({error:'Доступно владельцу.'});
     const {data}=await accounts();return res.json({users:data.users.map(publicUser)});
    }
-   return res.json({user:user?publicUser(user):null,owner,mailReady:!!(process.env.SMTP_HOST&&process.env.MAIL_FROM&&process.env.APP_ORIGIN)});
+   return res.json({user:user?publicUser(user):null,owner,mailReady:mailReady()});
   }
   if(req.method!=='POST')return res.status(405).end();
   if(!sameOrigin(req))return res.status(403).json({error:'Нет доступа.'});
@@ -64,13 +64,17 @@ export default async function handler(req,res){
    });return res.json({ok:true});
   }
   if(action==='recover'){
-   if(!process.env.SMTP_HOST||!process.env.MAIL_FROM||!process.env.APP_ORIGIN)
+   if(!mailReady())
     return res.status(503).json({error:'Отправка писем ещё не настроена владельцем.'});
    const value=await changeAccounts(d=>{const user=d.users.find(u=>u.email===email&&u.enabled);return user?issueToken(d,user.id):null;});
-   if(value)await sendAccess(email,value);
-   return res.json({ok:true,message:'Если доступ выдан, письмо отправлено на вашу почту.'});
+   if(value)try{await sendAccess(email,value);}catch(error){mailError(error);}
+   return res.json({ok:true,message:'Запрос принят. Если доступ выдан, вы получите письмо. Если оно не придёт, проверьте спам или обратитесь к владельцу карты.'});
   }
   if(!await authorized(req,true))return res.status(403).json({error:'Доступно владельцу.'});
+  if(action==='mail-check'){
+   try{await verifyMail();return res.json({ok:true,message:'Соединение с почтовым сервером и вход подтверждены. Проверка не отправляет письмо и не подтверждает доставку.'});}
+   catch(error){return res.status(503).json({error:mailError(error)});}
+  }
   if(action==='invite'){
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error('Укажите корректную почту.');
    const value=await changeAccounts(d=>{
@@ -80,8 +84,8 @@ export default async function handler(req,res){
     if(!user.enabled)throw Error('Сначала включите доступ пользователя.');
     return issueToken(d,user.id);
    });
-   try{await sendAccess(email,value);return res.json({ok:true});}
-   catch{return res.status(503).json({error:'Пользователь сохранён, но письмо не отправлено. Проверьте настройку почты и повторите приглашение.'});}
+   try{await sendAccess(email,value);return res.json({ok:true,message:'Почтовый сервер принял приглашение. Попросите получателя проверить входящие и спам.'});}
+   catch(error){return res.status(503).json({error:'Пользователь сохранён, но приглашение не отправлено. '+mailError(error)});}
   }
   if(action==='access'){
    await changeAccounts(d=>{
