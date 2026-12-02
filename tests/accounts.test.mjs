@@ -75,6 +75,6 @@ const ownerCookie=ownerLogin.headers['Set-Cookie'].split(';')[0];
 const tokenCount=saved.tokens.length;
 assert.equal((await call('mail-test',{email:'other@test.ru'}, {cookie:ownerCookie})).code,200);
 assert.equal(mails.at(-1).to,'owner@test.ru');
-assert.equal(mails.at(-1).subject,'КадастрКим — проверка почты');
+assert.equal(mails.at(-1).subject,'МакроКарта Участков — проверка почты');
 assert.equal(saved.tokens.length,tokenCount);
 console.log('PASS invitation, activation, password hashing, one-time tokens, sessions, role isolation, revocation, recovery and CSRF');
