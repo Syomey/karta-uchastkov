@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Личный кабинет — КадастрКим</title>
-<style>body{margin:0;background:#f3f6f3;color:#20332a;font:16px/1.5 system-ui}main{max-width:760px;margin:32px auto;padding:20px}section{background:white;border:1px solid #d5dfd8;border-radius:14px;padding:22px;margin-bottom:16px}h1{font-size:25px}h2{font-size:19px}form{display:grid;gap:12px;max-width:420px}label{display:grid;gap:5px}input,button,a.action{font:inherit;padding:10px;border:1px solid #bccdc1;border-radius:8px}button,a.action{background:#e8f0ea;cursor:pointer;text-decoration:none;color:inherit}button.primary{background:#245d40;color:white}nav{display:flex;gap:10px;flex-wrap:wrap}#status{white-space:pre-wrap}article{padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}article button{margin:6px}small{display:block;color:#55685d}[hidden]{display:none!important}</style></head>
+<style>body{margin:0;background:#f3f6f3;color:#20332a;font:16px/1.5 system-ui}main{max-width:760px;margin:32px auto;padding:20px}section{background:white;border:1px solid #d5dfd8;border-radius:14px;padding:22px;margin-bottom:16px}h1{font-size:25px}h2{font-size:19px}form{display:grid;gap:12px;max-width:420px}label{display:grid;gap:5px}input,button,a.action{font:inherit;padding:10px;border:1px solid #bccdc1;border-radius:8px}button,a.action{background:#e8f0ea;cursor:pointer;text-decoration:none;color:inherit}button.primary{background:#245d40;color:white}nav{display:flex;gap:10px;flex-wrap:wrap}#status{white-space:pre-wrap}article{padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}article button{margin:6px}small{display:block;color:#55685d}[hidden]{display:none!important}</style>
+<style>
+button,a.action{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;padding:11px 32px;line-height:1.35;background:linear-gradient(180deg,#f3f8f4,#e5eee7);border-color:#bdcfc2;box-shadow:0 2px 3px #20332a08,inset 0 1px #ffffffb3;transition:transform .16s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease,opacity .2s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button.primary{background:linear-gradient(135deg,#307b54,#245d40);border-color:#245d40;box-shadow:0 3px 8px #245d401f,inset 0 1px #ffffff24}
+@media(hover:hover) and (pointer:fine){button:not(:disabled):hover,a.action:hover{transform:translateY(-2px);border-color:#719b80;box-shadow:0 5px 12px #245d401c,inset 0 1px #ffffff80}button.primary:not(:disabled):hover{box-shadow:0 5px 14px #245d4033}}
+button:not(:disabled):active,a.action:active{transform:translateY(0) scale(.98);box-shadow:0 1px 2px #20332a12}
+button:focus-visible,a.action:focus-visible{outline:3px solid #6baf85;outline-offset:3px}
+button:disabled{cursor:wait;opacity:.7;transform:none;box-shadow:none}
+button[aria-busy="true"]::after{content:"";position:absolute;right:11px;top:calc(50% - 7px);width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:button-spin .7s linear infinite}
+@keyframes button-spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){main{margin:12px auto;padding:14px}section{padding:18px}button,a.action{padding-inline:28px;max-width:100%}#owner>p:has(button){display:flex;flex-wrap:wrap;gap:8px}article button{margin:6px 6px 0 0}}
+@media(prefers-reduced-motion:reduce){button,a.action{transition:none!important;transform:none!important}button[aria-busy="true"]::after{animation:none}}
+</style></head>
 <body><main><h1>КадастрКим</h1><p id="status" role="status" aria-live="polite"></p>
 <section id="guest"><h2>Вход в карту</h2><form id="login"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><button class="primary">Войти</button></form><p><button id="forgot">Забыли пароль?</button></p><small>Доступ предоставляется по приглашению владельца.</small><p><a href="/api/auth?action=owner-login">Первый вход владельца</a></p></section>
 <section id="recover" hidden><h2>Восстановление пароля</h2><form data-action="recover"><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button>Отправить письмо</button></form></section>
@@ -17,6 +29,7 @@ async function request(action,body){
  const result=await response.json();if(!response.ok)throw Error(result.error||'Повторите попытку.');return result;
 }
 function showError(error){el('status').textContent=error.message;}
+function busy(button,value){button.disabled=value;button.setAttribute('aria-busy',String(value));}
 async function refresh(){
  const me=await request('me');
  el('guest').hidden=!!me.user||!!token;el('password').hidden=!token;el('profile').hidden=!me.user;
@@ -31,20 +44,20 @@ async function refresh(){
    label.textContent=(user.name?user.name+' · ':'')+user.email+' · '+(!user.enabled?'Доступ отключён':user.activated?'Активен':'Ожидает активации');row.append(label);
    if(user.role==='agent'){
     const access=document.createElement('button');access.textContent=user.enabled?'Отключить':'Включить';
-    access.onclick=()=>request('access',{id:user.id,enabled:!user.enabled}).then(refresh).catch(showError);row.append(access);
-    if(user.enabled){const resend=document.createElement('button');resend.textContent='Отправить письмо повторно';resend.onclick=async()=>{resend.disabled=true;try{const result=await request('invite',{email:user.email});el('status').textContent=result.message;}catch(e){showError(e);}finally{resend.disabled=false;}};row.append(resend);}
+    access.onclick=async()=>{busy(access,true);try{await request('access',{id:user.id,enabled:!user.enabled});await refresh();}catch(e){showError(e);}finally{busy(access,false);}};row.append(access);
+    if(user.enabled){const resend=document.createElement('button');resend.textContent='Отправить письмо повторно';resend.onclick=async()=>{busy(resend,true);try{const result=await request('invite',{email:user.email});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(resend,false);}};row.append(resend);}
    }
    el('users').append(row);
   }
  }
 }
-el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{button.disabled=false;}};
-el('mailTest').onclick=async()=>{const button=el('mailTest');button.disabled=true;el('status').textContent='Отправляем пробное письмо…';try{const result=await request('mail-test',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{button.disabled=false;}};
+el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');busy(button,true);try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{busy(button,false);}};
+el('mailTest').onclick=async()=>{const button=el('mailTest');busy(button,true);el('status').textContent='Отправляем пробное письмо…';try{const result=await request('mail-test',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(button,false);}};
 el('forgot').onclick=()=>{el('recover').hidden=false;};
-el('mailCheck').onclick=async()=>{const button=el('mailCheck');button.disabled=true;el('status').textContent='Проверяем соединение и вход в почту…';try{const result=await request('mail-check',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{button.disabled=false;}};
-el('logout').onclick=()=>request('logout',{}).then(()=>location.reload()).catch(showError);
+el('mailCheck').onclick=async()=>{const button=el('mailCheck');busy(button,true);el('status').textContent='Проверяем соединение и вход в почту…';try{const result=await request('mail-check',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(button,false);}};
+el('logout').onclick=async()=>{busy(el('logout'),true);try{await request('logout',{});location.reload();}catch(e){showError(e);}finally{busy(el('logout'),false);}};
 for(const form of document.querySelectorAll('form[data-action]'))form.onsubmit=async event=>{
- event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+ event.preventDefault();const button=form.querySelector('button');busy(button,true);
  try{
   const body=Object.fromEntries(new FormData(form));
   if(form.dataset.action==='password'){if(body.password!==body.confirm)throw Error('Пароли не совпадают.');body.token=token;}
@@ -52,7 +65,7 @@ for(const form of document.querySelectorAll('form[data-action]'))form.onsubmit=a
   el('status').textContent=result.message||'Готово.';
   if(form.dataset.action==='password'){location.replace('/account.html');return;}
   form.reset();await refresh();
- }catch(e){showError(e);}finally{button.disabled=false;}
+ }catch(e){showError(e);}finally{busy(button,false);}
 };
 refresh().catch(showError);
 </script></body></html>
