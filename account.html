@@ -31,7 +31,7 @@ dialog{max-width:440px;width:calc(100% - 48px);box-sizing:border-box;border:1px 
 <section id="profile" hidden><h2>Личный кабинет</h2><p id="identity"></p><nav><a class="action" href="/">Открыть карту</a><button id="logout">Выйти</button></nav></section>
 <section id="owner" hidden>
  <div class="manage-heading"><div><h2>Управление пользователями</h2><p>Приглашайте агентов и управляйте доступом к карте.</p></div><button id="refreshUsers">Обновить список</button></div>
- <div class="request-panel"><div class="manage-heading"><h3>Заявки на доступ <span id="requestCount">0</span></h3><label>Показать<select id="requestFilter"><option value="pending">Новые</option><option value="all">Все заявки</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option></select></label></div><div id="accessRequests" aria-live="polite"></div></div>
+ <div class="request-panel"><div class="manage-heading"><h3>Заявки на доступ <span id="requestCount">0</span></h3><label>Показать<select id="requestFilter"><option value="pending">Новые</option><option value="all">Все заявки</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option></select></label></div><p id="requestsUpdated" class="access-note" role="status">Загружаем заявки…</p><div id="accessRequests" aria-live="polite"></div></div>
  <details class="invite-panel" id="invitePanel"><summary>Пригласить агента</summary><form data-action="invite"><label>Имя агента<input name="name" maxlength="100" autocomplete="name"></label><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button class="primary">Отправить приглашение</button></form></details>
  <div class="filters" role="group" aria-label="Статус доступа"><button data-filter="all" aria-pressed="true">Все <span>0</span></button><button data-filter="active" aria-pressed="false">Активированы <span>0</span></button><button data-filter="pending" aria-pressed="false">Ждут активации <span>0</span></button><button data-filter="disabled" aria-pressed="false">Отключены <span>0</span></button></div>
  <div class="search-row"><label>Поиск пользователя<input id="userSearch" type="search" placeholder="Имя или электронная почта" autocomplete="off"></label><button id="clearUsers">Сбросить</button></div>
@@ -85,6 +85,13 @@ function renderRequests(){
   el('accessRequests').append(row);
  }
 }
+let requestsLoading=false;
+async function refreshRequests(){
+ if(requestsLoading)return;requestsLoading=true;
+ try{const result=await request('access-requests');accessRequests=result.requests||[];renderRequests();el('requestsUpdated').textContent='Обновлено в '+new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК · Автообновление каждые 30 секунд.';}
+ catch(error){el('requestsUpdated').textContent='Не удалось обновить заявки. Нажмите «Обновить список».';throw error;}
+ finally{requestsLoading=false;}
+}
 function renderUsers(){
  const search=el('userSearch').value.trim().toLocaleLowerCase('ru');
  for(const button of document.querySelectorAll('[data-filter]')){
@@ -115,11 +122,13 @@ async function refresh(){
   el('mailStatus').textContent=me.mailReady?'Настройки почты заполнены. Подключение можно проверить кнопкой ниже.':'Для отправки писем требуется заполнить все настройки почты.';
   const {users}=await request('users');el('bootstrap').hidden=users.some(u=>u.role==='owner');
   agentUsers=users.filter(user=>user.role==='agent');renderUsers();
-  const result=await request('access-requests');accessRequests=result.requests||[];renderRequests();
+  await refreshRequests();
  }
 }
 el('userSearch').oninput=renderUsers;
 el('requestFilter').onchange=renderRequests;
+setInterval(()=>{if(!el('owner').hidden&&!document.hidden)refreshRequests().catch(()=>{});},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!el('owner').hidden)refreshRequests().catch(()=>{});});
 for(const button of document.querySelectorAll('[data-filter]'))button.onclick=()=>{userFilter=button.dataset.filter;renderUsers();};
 el('clearUsers').onclick=()=>{el('userSearch').value='';userFilter='all';renderUsers();el('userSearch').focus();};
 el('refreshUsers').onclick=async()=>{busy(el('refreshUsers'),true);try{await refresh();}catch(e){showError(e);}finally{busy(el('refreshUsers'),false);}};

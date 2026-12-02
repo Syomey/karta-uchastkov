@@ -42,14 +42,15 @@ export default async function handler(req,res){
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error('Укажите корректную почту.');
    if(!name||name.length>100||comment.length>500)throw Error('Укажите имя до 100 символов и комментарий до 500 символов.');
    await changeAccounts(d=>{
-    if(d.users.some(user=>user.email===email&&user.enabled))return;
+    if(d.users.some(user=>user.email===email&&user.role==='owner'))throw Error('Для этой почты уже создан аккаунт владельца. Войдите в кабинет или восстановите пароль.');
     d.requests||=[];
     const previous=d.requests.find(item=>item.email===email);
-    if(previous?.status==='pending'||previous&&Date.now()-Date.parse(previous.decidedAt||previous.createdAt)<86400000)return;
+    if(previous?.status==='pending')return;
+    if(previous&&Date.now()-Date.parse(previous.decidedAt||previous.createdAt)<86400000)throw Error('Эта заявка уже рассмотрена. Проверьте почту или отправьте новую заявку через сутки.');
     const entry={id:randomBytes(16).toString('hex'),email,name,comment,status:'pending',createdAt:new Date().toISOString()};
     if(previous)Object.assign(previous,entry,{decidedAt:null});else d.requests.push(entry);
    });
-   return res.json({ok:true,message:'Спасибо! Заявка принята к рассмотрению. После одобрения владельцем на указанную почту придёт письмо для доступа к карте. Если доступ уже выдан, воспользуйтесь входом или восстановлением пароля.'});
+   return res.json({ok:true,message:'Спасибо! Заявка сохранена и видна владельцу карты. После одобрения на указанную почту придёт письмо для доступа. Если вы уже подавали заявку, она остаётся в очереди на рассмотрение.'});
   }
   if(action==='login'){
    if(typeof b.password!=='string'||b.password.length>128)throw Error('Проверьте почту и пароль.');
