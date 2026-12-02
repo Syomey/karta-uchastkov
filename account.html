@@ -12,15 +12,32 @@ button[aria-busy="true"]::after{content:"";position:absolute;right:11px;top:calc
 @keyframes button-spin{to{transform:rotate(360deg)}}
 @media(max-width:480px){main{margin:12px auto;padding:14px}section{padding:18px}button,a.action{padding-inline:28px;max-width:100%}#owner>p:has(button){display:flex;flex-wrap:wrap;gap:8px}article button{margin:6px 6px 0 0}}
 @media(prefers-reduced-motion:reduce){button,a.action{transition:none!important;transform:none!important}button[aria-busy="true"]::after{animation:none}}
+main{max-width:980px}input{min-width:0;box-sizing:border-box}input:focus-visible,summary:focus-visible{outline:3px solid #6baf85;outline-offset:3px}#status:empty{display:none}
+.manage-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.manage-heading h2{margin:0}.manage-heading p{margin:4px 0 0;color:#55685d;font-size:14px}
+.invite-panel{margin:18px 0;border:1px solid #d5dfd8;border-radius:10px;background:#f8fbf8}.invite-panel summary{cursor:pointer;padding:14px;font-weight:600}.invite-panel form{padding:0 14px 14px;max-width:none;grid-template-columns:1fr 1fr;align-items:end}.invite-panel form button{justify-self:start;grid-column:1/-1}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.filters button{font-size:14px;padding:8px 13px;gap:8px;box-shadow:none}.filters button[aria-pressed="true"]{background:#245d40;color:white;border-color:#245d40}.filters span{background:#20332a12;border-radius:20px;padding:1px 7px;font-size:12px}.filters button[aria-pressed="true"] span{background:#ffffff26}
+.search-row{display:flex;align-items:end;gap:10px}.search-row label{flex:1;font-size:14px}.search-row input{width:100%;background:#fbfdfb}.search-row button{padding-inline:18px}#userCount{color:#55685d;font-size:14px;margin:12px 0}
+.user-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;align-items:center;padding:18px 0}.user-info{min-width:0}.user-name{font-weight:600}.user-email{font-size:14px;color:#55685d;overflow-wrap:anywhere}.user-state{font-size:12px;line-height:1.4;border-radius:20px;padding:6px 10px;background:#e4f2e8;color:#25613b;justify-self:end}.user-state.pending{background:#fff1d4;color:#79541c}.user-state.disabled{background:#edf0ee;color:#617066}.user-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}.user-actions button{margin:0;font-size:14px;padding:9px 28px}.user-actions .danger{color:#9a4036;background:#fff7f5;border-color:#e4c9c4}.empty-users{text-align:center;padding:30px 12px;color:#55685d;background:#f8fbf8;border-radius:10px}.empty-users strong{display:block;color:#20332a;margin-bottom:6px}.access-note{font-size:13px;color:#55685d;margin:18px 0 0}.mail-tools{border-top:1px solid #d5dfd8;margin-top:22px;padding-top:16px}.mail-tools summary{cursor:pointer;color:#55685d}.mail-tools p:last-child{display:flex;gap:8px;flex-wrap:wrap}
+dialog{max-width:440px;width:calc(100% - 48px);box-sizing:border-box;border:1px solid #d5dfd8;border-radius:16px;padding:24px;color:#20332a;box-shadow:0 20px 70px #102d2733}dialog::backdrop{background:#102d2766}dialog h2{margin-top:0}dialog p{overflow-wrap:anywhere}dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}dialog .danger{background:#a34539;color:white;border-color:#a34539}
+@media(min-width:850px){.user-card{grid-template-columns:minmax(0,1fr) auto minmax(0,340px)}.user-actions{grid-column:auto;justify-content:flex-end}.user-actions button{padding-inline:23px}}
+@media(max-width:480px){.invite-panel form{grid-template-columns:1fr}.search-row{align-items:stretch;flex-direction:column}.search-row button{align-self:flex-end}.filters{gap:6px}.filters button{padding:8px 11px}.user-card{gap:10px}.user-actions button{flex:1}.mail-tools p:last-child button{width:100%}.user-state{max-width:110px;text-align:center}}
 </style></head>
 <body><main><h1>МакроКарта Участков</h1><p id="status" role="status" aria-live="polite"></p>
 <section id="guest"><h2>Вход в карту</h2><form id="login"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><button class="primary">Войти</button></form><p><button id="forgot">Забыли пароль?</button></p><small>Доступ предоставляется по приглашению владельца.</small><p><a href="/api/auth?action=owner-login">Первый вход владельца</a></p></section>
 <section id="recover" hidden><h2>Восстановление пароля</h2><form data-action="recover"><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button>Отправить письмо</button></form></section>
 <section id="password" hidden><h2>Задать пароль</h2><form data-action="password"><label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Повторите пароль<input type="password" name="confirm" autocomplete="new-password" required></label><button class="primary">Сохранить пароль</button></form><small>От 12 до 128 символов.</small></section>
 <section id="profile" hidden><h2>Личный кабинет</h2><p id="identity"></p><nav><a class="action" href="/">Открыть карту</a><button id="logout">Выйти</button></nav></section>
-<section id="owner" hidden><h2>Доступ агентов</h2><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button> <button id="mailTest">Отправить пробное письмо себе</button></p><form data-action="invite"><label>Имя агента<input name="name" maxlength="100"></label><label>Электронная почта<input type="email" name="email" required></label><button class="primary">Пригласить письмом</button></form><div id="users"></div></section>
+<section id="owner" hidden>
+ <div class="manage-heading"><div><h2>Управление пользователями</h2><p>Приглашайте агентов и управляйте доступом к карте.</p></div><button id="refreshUsers">Обновить список</button></div>
+ <details class="invite-panel" id="invitePanel"><summary>Пригласить агента</summary><form data-action="invite"><label>Имя агента<input name="name" maxlength="100" autocomplete="name"></label><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button class="primary">Отправить приглашение</button></form></details>
+ <div class="filters" role="group" aria-label="Статус доступа"><button data-filter="all" aria-pressed="true">Все <span>0</span></button><button data-filter="active" aria-pressed="false">Активированы <span>0</span></button><button data-filter="pending" aria-pressed="false">Ждут активации <span>0</span></button><button data-filter="disabled" aria-pressed="false">Отключены <span>0</span></button></div>
+ <div class="search-row"><label>Поиск пользователя<input id="userSearch" type="search" placeholder="Имя или электронная почта" autocomplete="off"></label><button id="clearUsers">Сбросить</button></div>
+ <p id="userCount" role="status" aria-live="polite"></p><div id="users" aria-label="Агенты"></div>
+ <p class="access-note">Агенты могут просматривать карту, выбирать объекты и создавать клиентские ссылки. Отключение доступа сразу завершает их сеансы. «Активирован» означает, что агент задал пароль.</p>
+ <details class="mail-tools"><summary>Проверка почтовой отправки</summary><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button> <button id="mailTest">Отправить пробное письмо себе</button></p></details>
+</section>
 <section id="bootstrap" hidden><h2>Личный аккаунт владельца</h2><form data-action="bootstrap"><label>Ваша почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Создать мой аккаунт</button></form></section>
-</main><script>
+</main><dialog id="accessDialog" aria-labelledby="accessTitle"><h2 id="accessTitle">Отключить доступ?</h2><p id="accessDescription"></p><form method="dialog"><button value="cancel" autofocus>Отмена</button><button class="danger" value="confirm">Отключить доступ</button></form></dialog><script>
 const el=id=>document.getElementById(id);
 const token=new URLSearchParams(location.hash.slice(1)).get('token');
 if(token)history.replaceState(null,'',location.pathname);
@@ -30,6 +47,34 @@ async function request(action,body){
 }
 function showError(error){el('status').textContent=error.message;}
 function busy(button,value){button.disabled=value;button.setAttribute('aria-busy',String(value));}
+let agentUsers=[],userFilter='all',pendingAccess=null;
+const userState=user=>!user.enabled?'disabled':user.activated?'active':'pending';
+function node(tag,className,text){const item=document.createElement(tag);if(className)item.className=className;if(text!==undefined)item.textContent=text;return item;}
+async function changeAccess(user,button){
+ busy(button,true);
+ try{await request('access',{id:user.id,enabled:!user.enabled});el('status').textContent=user.enabled?'Доступ отключён. Сеансы агента завершены.':'Доступ включён.';await refresh();}
+ catch(e){showError(e);}finally{busy(button,false);}
+}
+function renderUsers(){
+ const search=el('userSearch').value.trim().toLocaleLowerCase('ru');
+ for(const button of document.querySelectorAll('[data-filter]')){
+  const filter=button.dataset.filter;button.setAttribute('aria-pressed',String(filter===userFilter));
+  button.querySelector('span').textContent=agentUsers.filter(user=>filter==='all'||userState(user)===filter).length;
+ }
+ const found=agentUsers.filter(user=>(userFilter==='all'||userState(user)===userFilter)&&(!search||(user.name+' '+user.email).toLocaleLowerCase('ru').includes(search))).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email,'ru'));
+ el('userCount').textContent='Показано '+found.length+' из '+agentUsers.length+' агентов';el('users').replaceChildren();
+ if(!found.length){const empty=node('div','empty-users');empty.append(node('strong','',agentUsers.length?'Никого не нашли':'Пока нет агентов'),node('span','',agentUsers.length?'Измените запрос или сбросьте фильтры.':'Откройте «Пригласить агента» и отправьте первое приглашение.'));el('users').append(empty);return;}
+ for(const user of found){
+  const row=node('article','user-card');const identity=node('div','user-info');identity.append(node('div','user-name',user.name||'Агент'),node('div','user-email',user.email));
+  const state=userState(user);const label=state==='disabled'?'Доступ отключён':state==='active'?'Активирован':'Ждёт активации';
+  row.append(identity,node('span','user-state '+state,label));
+  const actions=node('div','user-actions');
+  if(user.enabled){const resend=node('button','',user.activated?'Восстановить пароль':'Повторить приглашение');resend.setAttribute('aria-label',resend.textContent+': '+user.email);resend.onclick=async()=>{busy(resend,true);try{const result=await request('invite',{email:user.email});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(resend,false);}};actions.append(resend);}
+  const access=node('button',user.enabled?'danger':'primary',user.enabled?'Отключить доступ':'Включить доступ');access.setAttribute('aria-label',access.textContent+': '+user.email);
+  access.onclick=()=>{if(!user.enabled){changeAccess(user,access);return;}pendingAccess={user,button:access};el('accessDescription').textContent=(user.name||user.email)+' потеряет доступ к карте. Все текущие сеансы будут завершены. Вы сможете включить доступ снова.';el('accessDialog').returnValue='cancel';el('accessDialog').showModal();};
+  actions.append(access);row.append(actions);el('users').append(row);
+ }
+}
 async function refresh(){
  const me=await request('me');
  el('guest').hidden=!!me.user||!!token;el('password').hidden=!token;el('profile').hidden=!me.user;
@@ -38,19 +83,14 @@ async function refresh(){
  if(me.owner){
   el('mailStatus').textContent=me.mailReady?'Настройки почты заполнены. Подключение можно проверить кнопкой ниже.':'Для отправки писем требуется заполнить все настройки почты.';
   const {users}=await request('users');el('bootstrap').hidden=users.some(u=>u.role==='owner');
-  el('users').replaceChildren();
-  for(const user of users){
-   const row=document.createElement('article');const label=document.createElement('div');
-   label.textContent=(user.name?user.name+' · ':'')+user.email+' · '+(!user.enabled?'Доступ отключён':user.activated?'Активен':'Ожидает активации');row.append(label);
-   if(user.role==='agent'){
-    const access=document.createElement('button');access.textContent=user.enabled?'Отключить':'Включить';
-    access.onclick=async()=>{busy(access,true);try{await request('access',{id:user.id,enabled:!user.enabled});await refresh();}catch(e){showError(e);}finally{busy(access,false);}};row.append(access);
-    if(user.enabled){const resend=document.createElement('button');resend.textContent='Отправить письмо повторно';resend.onclick=async()=>{busy(resend,true);try{const result=await request('invite',{email:user.email});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(resend,false);}};row.append(resend);}
-   }
-   el('users').append(row);
-  }
+  agentUsers=users.filter(user=>user.role==='agent');renderUsers();
  }
 }
+el('userSearch').oninput=renderUsers;
+for(const button of document.querySelectorAll('[data-filter]'))button.onclick=()=>{userFilter=button.dataset.filter;renderUsers();};
+el('clearUsers').onclick=()=>{el('userSearch').value='';userFilter='all';renderUsers();el('userSearch').focus();};
+el('refreshUsers').onclick=async()=>{busy(el('refreshUsers'),true);try{await refresh();}catch(e){showError(e);}finally{busy(el('refreshUsers'),false);}};
+el('accessDialog').onclose=()=>{const pending=pendingAccess;pendingAccess=null;if(el('accessDialog').returnValue==='confirm'&&pending)changeAccess(pending.user,pending.button);};
 el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');busy(button,true);try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{busy(button,false);}};
 el('mailTest').onclick=async()=>{const button=el('mailTest');busy(button,true);el('status').textContent='Отправляем пробное письмо…';try{const result=await request('mail-test',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{busy(button,false);}};
 el('forgot').onclick=()=>{el('recover').hidden=false;};
@@ -64,8 +104,9 @@ for(const form of document.querySelectorAll('form[data-action]'))form.onsubmit=a
   const result=await request(form.dataset.action,body);
   el('status').textContent=result.message||'Готово.';
   if(form.dataset.action==='password'){location.replace('/account.html');return;}
+  if(form.dataset.action==='invite'){el('userSearch').value='';userFilter='all';el('invitePanel').open=false;}
   form.reset();await refresh();
- }catch(e){showError(e);}finally{busy(button,false);}
+ }catch(e){if(form.dataset.action==='invite')try{await refresh();}catch{}showError(e);}finally{busy(button,false);}
 };
 refresh().catch(showError);
 </script></body></html>
