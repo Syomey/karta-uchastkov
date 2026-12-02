@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Личный кабинет — КадастрКим</title>
+<style>body{margin:0;background:#f3f6f3;color:#20332a;font:16px/1.5 system-ui}main{max-width:760px;margin:32px auto;padding:20px}section{background:white;border:1px solid #d5dfd8;border-radius:14px;padding:22px;margin-bottom:16px}h1{font-size:25px}h2{font-size:19px}form{display:grid;gap:12px;max-width:420px}label{display:grid;gap:5px}input,button,a.action{font:inherit;padding:10px;border:1px solid #bccdc1;border-radius:8px}button,a.action{background:#e8f0ea;cursor:pointer;text-decoration:none;color:inherit}button.primary{background:#245d40;color:white}nav{display:flex;gap:10px;flex-wrap:wrap}#status{white-space:pre-wrap}article{padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}article button{margin:6px}small{display:block;color:#55685d}[hidden]{display:none!important}</style></head>
+<body><main><h1>КадастрКим</h1><p id="status" role="status" aria-live="polite"></p>
+<section id="guest"><h2>Вход в карту</h2><form id="login"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><button class="primary">Войти</button></form><p><button id="forgot">Забыли пароль?</button></p><small>Доступ предоставляется по приглашению владельца.</small><p><a href="/api/auth?action=owner-login">Первый вход владельца</a></p></section>
+<section id="recover" hidden><h2>Восстановление пароля</h2><form data-action="recover"><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button>Отправить письмо</button></form></section>
+<section id="password" hidden><h2>Задать пароль</h2><form data-action="password"><label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Повторите пароль<input type="password" name="confirm" autocomplete="new-password" required></label><button class="primary">Сохранить пароль</button></form><small>От 12 до 128 символов.</small></section>
+<section id="profile" hidden><h2>Личный кабинет</h2><p id="identity"></p><nav><a class="action" href="/">Открыть карту</a><button id="logout">Выйти</button></nav></section>
+<section id="owner" hidden><h2>Доступ агентов</h2><p id="mailStatus"></p><form data-action="invite"><label>Имя агента<input name="name" maxlength="100"></label><label>Электронная почта<input type="email" name="email" required></label><button class="primary">Пригласить письмом</button></form><div id="users"></div></section>
+<section id="bootstrap" hidden><h2>Личный аккаунт владельца</h2><form data-action="bootstrap"><label>Ваша почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Создать мой аккаунт</button></form></section>
+</main><script>
+const el=id=>document.getElementById(id);
+const token=new URLSearchParams(location.hash.slice(1)).get('token');
+if(token)history.replaceState(null,'',location.pathname);
+async function request(action,body){
+ const response=await fetch('/api/auth?action='+action,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const result=await response.json();if(!response.ok)throw Error(result.error||'Повторите попытку.');return result;
+}
+function showError(error){el('status').textContent=error.message;}
+async function refresh(){
+ const me=await request('me');
+ el('guest').hidden=!!me.user||!!token;el('password').hidden=!token;el('profile').hidden=!me.user;
+ el('owner').hidden=!me.owner;el('bootstrap').hidden=true;
+ if(me.user)el('identity').textContent=me.user.email+(me.owner?' · Владелец':' · Агент');
+ if(me.owner){
+  el('mailStatus').textContent=me.mailReady?'Приглашения отправляются на почту.':'Для отправки писем требуется подключить почтовый сервис.';
+  const {users}=await request('users');el('bootstrap').hidden=users.some(u=>u.role==='owner');
+  el('users').replaceChildren();
+  for(const user of users){
+   const row=document.createElement('article');const label=document.createElement('div');
+   label.textContent=(user.name?user.name+' · ':'')+user.email+' · '+(!user.enabled?'Доступ отключён':user.activated?'Активен':'Ожидает активации');row.append(label);
+   if(user.role==='agent'){
+    const access=document.createElement('button');access.textContent=user.enabled?'Отключить':'Включить';
+    access.onclick=()=>request('access',{id:user.id,enabled:!user.enabled}).then(refresh).catch(showError);row.append(access);
+    if(user.enabled){const resend=document.createElement('button');resend.textContent='Отправить письмо повторно';resend.onclick=()=>request('invite',{email:user.email}).then(()=>{el('status').textContent='Письмо отправлено.';}).catch(showError);row.append(resend);}
+   }
+   el('users').append(row);
+  }
+ }
+}
+el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{button.disabled=false;}};
+el('forgot').onclick=()=>{el('recover').hidden=false;};
+el('logout').onclick=()=>request('logout',{}).then(()=>location.reload()).catch(showError);
+for(const form of document.querySelectorAll('form[data-action]'))form.onsubmit=async event=>{
+ event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+ try{
+  const body=Object.fromEntries(new FormData(form));
+  if(form.dataset.action==='password'){if(body.password!==body.confirm)throw Error('Пароли не совпадают.');body.token=token;}
+  const result=await request(form.dataset.action,body);
+  el('status').textContent=result.message||'Готово.';
+  if(form.dataset.action==='password'){location.replace('/account.html');return;}
+  form.reset();await refresh();
+ }catch(e){showError(e);}finally{button.disabled=false;}
+};
+refresh().catch(showError);
+</script></body></html>

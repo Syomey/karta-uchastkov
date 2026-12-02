@@ -188,7 +188,7 @@ button.cadCopy{width:38px;min-width:38px;min-height:36px;padding:4px;border:0;ba
   <aside id="side">
     <button id="toggle" type="button" aria-controls="side" aria-expanded="true" aria-label="Скрыть список участков">Скрыть</button>
     <header>
-      <h1>Участки: Симферопольский р-н и Алушта</h1>
+      <h1>Участки: Симферопольский р-н и Алушта</h1><a href="/account.html">Личный кабинет</a>
       <button id="listFiltersToggle" class="action list-filters-button" type="button" aria-expanded="false">Показать фильтры</button>
       <input id="q" type="search" placeholder="Кадастр, адрес или ID Топнлаба" aria-label="Поиск по кадастру, адресу или ID Топнлаба">
       <div class="row">
@@ -1349,7 +1349,7 @@ async function saveCloud(){
 document.getElementById('cloudSave').onclick=()=>saveCloud().catch(e=>alert(e.message));
 document.getElementById('shareSelected').onclick=async()=>{try{
  if(!selectedCads.size){alert('Сначала выберите объекты.');return;}
- if(!await saveCloud())return;
+ if((sessionPatches.size||editorDirty)&&!await saveCloud())return;
  const r=await cloudRequest('share',{cads:[...selectedCads]});cloudRevision=r.revision;
  const url=location.origin+'/share.html#'+r.share.id;
  prompt('Подборка создана на 10 дней. Скопируйте ссылку:',url);

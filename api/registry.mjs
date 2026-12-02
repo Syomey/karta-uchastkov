@@ -8,8 +8,8 @@ export default async function handler(req,res){
   const {data:s}=await state();const share=s.shares.find(x=>x.id===id);if(!share||share.revoked||Date.now()>=Date.parse(share.expiresAt))return res.status(410).json({error:'Срок подборки истёк или ссылка отключена.'});
   const r=await read('shares/'+id+'.json');return r?res.json(r.data):res.status(410).json({error:'Подборка недоступна.'});
  }
- if(!authorized(req))return res.status(401).json({error:'Требуется вход в карту.'});
- const owner=authorized(req,true)&&!!process.env.EDITOR_PASSWORD&&req.headers['x-editor-password']===process.env.EDITOR_PASSWORD;
+ if(!await authorized(req))return res.status(401).json({error:'Требуется вход в карту.'});
+ const owner=await authorized(req,true)&&!!process.env.EDITOR_PASSWORD&&req.headers['x-editor-password']===process.env.EDITOR_PASSWORD;
  if(action==='objects'&&req.method==='GET'){const {data:s}=await state();res.setHeader('Content-Type','application/javascript; charset=utf-8');return res.send('window.OBJECTS='+JSON.stringify(merged(s))+';window.REGISTRY_META='+JSON.stringify(registryDates(s))+';');}
  if(action==='owner')return res.status(owner?200:403).json({owner});
  const r=await state(),s=r.data;
@@ -19,7 +19,7 @@ export default async function handler(req,res){
   return res.json({revision:s.revision,history:s.history.map(({before,beforeAdditions,...h})=>h),shares:s.shares});
  }
  if(req.method!=='POST')return res.status(405).end();
- if(!owner||!sameOrigin(req))return res.status(403).json({error:'Доступно только владельцу.'});
+ if((!owner&&action!=='share')||!sameOrigin(req))return res.status(403).json({error:'Доступно только владельцу.'});
  const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
  if(b.revision!==s.revision)return res.status(409).json({error:'Данные изменились на другом устройстве. Скачайте патч и обновите страницу: ваши правки сохранены в этой вкладке.'});
  const now=new Date().toISOString();

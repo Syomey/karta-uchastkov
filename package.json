@@ -1,7 +1,8 @@
 {
   "private": true,
   "dependencies": {
-    "@vercel/blob": "^2.4.0"
+    "@vercel/blob": "^2.4.0",
+    "nodemailer": "^10.6.2"
   },
   "overrides": {
     "zod": "^4.6.6"

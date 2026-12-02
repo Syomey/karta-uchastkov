@@ -41,7 +41,7 @@ export default async function handler(req,res){res.setHeader('Cache-Control','pr
   try{return await scheduledImport(res);}
   catch{return res.status(503).json({error:'Автозагрузка временно недоступна.'});}
  }
- if(!authorized(req,true)||!process.env.EDITOR_PASSWORD||req.headers['x-editor-password']!==process.env.EDITOR_PASSWORD||!sameOrigin(req))return res.status(403).json({error:'Доступно только владельцу в редакторе.'});
+ if(!await authorized(req,true)||!process.env.EDITOR_PASSWORD||req.headers['x-editor-password']!==process.env.EDITOR_PASSWORD||!sameOrigin(req))return res.status(403).json({error:'Доступно только владельцу в редакторе.'});
  const action=req.query.action||'status';
  if(req.method==='GET'){
   const job=(await read(PATH))?.data;
