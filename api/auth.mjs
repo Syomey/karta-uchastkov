@@ -1,6 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {authorized,sameOrigin} from '../lib/store.mjs';
-import {accounts,account,changeAccounts,hashPassword,checkPassword,digest,cookie,publicUser,issueToken,sendAccess,mailReady,verifyMail,mailError} from '../lib/accounts.mjs';
+import {accounts,account,changeAccounts,hashPassword,checkPassword,digest,cookie,publicUser,issueToken,sendAccess,sendTestMail,mailReady,verifyMail,mailError} from '../lib/accounts.mjs';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -73,6 +73,12 @@ export default async function handler(req,res){
   if(!await authorized(req,true))return res.status(403).json({error:'Доступно владельцу.'});
   if(action==='mail-check'){
    try{await verifyMail();return res.json({ok:true,message:'Соединение с почтовым сервером и вход подтверждены. Проверка не отправляет письмо и не подтверждает доставку.'});}
+   catch(error){return res.status(503).json({error:mailError(error)});}
+  }
+  if(action==='mail-test'){
+   const owner=await account(req);
+   if(owner?.role!=='owner')return res.status(403).json({error:'Войдите в личный аккаунт владельца.'});
+   try{await sendTestMail(owner.email);return res.json({ok:true,message:'Почтовый сервер принял пробное письмо на '+owner.email+'. Проверьте входящие и спам.'});}
    catch(error){return res.status(503).json({error:mailError(error)});}
   }
   if(action==='invite'){

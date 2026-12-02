@@ -6,7 +6,7 @@
 <section id="recover" hidden><h2>Восстановление пароля</h2><form data-action="recover"><label>Электронная почта<input type="email" name="email" autocomplete="email" required></label><button>Отправить письмо</button></form></section>
 <section id="password" hidden><h2>Задать пароль</h2><form data-action="password"><label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Повторите пароль<input type="password" name="confirm" autocomplete="new-password" required></label><button class="primary">Сохранить пароль</button></form><small>От 12 до 128 символов.</small></section>
 <section id="profile" hidden><h2>Личный кабинет</h2><p id="identity"></p><nav><a class="action" href="/">Открыть карту</a><button id="logout">Выйти</button></nav></section>
-<section id="owner" hidden><h2>Доступ агентов</h2><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button></p><form data-action="invite"><label>Имя агента<input name="name" maxlength="100"></label><label>Электронная почта<input type="email" name="email" required></label><button class="primary">Пригласить письмом</button></form><div id="users"></div></section>
+<section id="owner" hidden><h2>Доступ агентов</h2><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button> <button id="mailTest">Отправить пробное письмо себе</button></p><form data-action="invite"><label>Имя агента<input name="name" maxlength="100"></label><label>Электронная почта<input type="email" name="email" required></label><button class="primary">Пригласить письмом</button></form><div id="users"></div></section>
 <section id="bootstrap" hidden><h2>Личный аккаунт владельца</h2><form data-action="bootstrap"><label>Ваша почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Создать мой аккаунт</button></form></section>
 </main><script>
 const el=id=>document.getElementById(id);
@@ -39,6 +39,7 @@ async function refresh(){
  }
 }
 el('login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await request('login',Object.fromEntries(new FormData(event.target)));location.assign('/');}catch(e){showError(e);}finally{button.disabled=false;}};
+el('mailTest').onclick=async()=>{const button=el('mailTest');button.disabled=true;el('status').textContent='Отправляем пробное письмо…';try{const result=await request('mail-test',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{button.disabled=false;}};
 el('forgot').onclick=()=>{el('recover').hidden=false;};
 el('mailCheck').onclick=async()=>{const button=el('mailCheck');button.disabled=true;el('status').textContent='Проверяем соединение и вход в почту…';try{const result=await request('mail-check',{});el('status').textContent=result.message;}catch(e){showError(e);}finally{button.disabled=false;}};
 el('logout').onclick=()=>request('logout',{}).then(()=>location.reload()).catch(showError);
