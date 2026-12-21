@@ -37,7 +37,7 @@ dialog{max-width:440px;width:calc(100% - 48px);box-sizing:border-box;border:1px 
  <div class="search-row"><label>Поиск пользователя<input id="userSearch" type="search" placeholder="Имя или электронная почта" autocomplete="off"></label><button id="clearUsers">Сбросить</button></div>
  <p id="userCount" role="status" aria-live="polite"></p><div id="users" aria-label="Агенты"></div>
  <p class="access-note">Агенты могут просматривать карту, выбирать объекты и создавать клиентские ссылки. Отключение доступа сразу завершает их сеансы. «Активирован» означает, что агент задал пароль.</p>
- <details class="mail-tools" id="pricePanel"><summary>Синхронизация Topnlab</summary><p id="priceSummary" role="status"></p><button id="priceStart">Обновить цены сейчас</button></details><details class="mail-tools"><summary>Проверка почтовой отправки</summary><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button> <button id="mailTest">Отправить пробное письмо себе</button></p></details>
+ <details class="mail-tools" id="pricePanel"><summary>Синхронизация Topnlab</summary><p id="priceSummary" role="status"></p><button id="priceStart">Обновить цены сейчас</button> <a id="priceDownload" hidden href="/api/prices?action=changes">Скачать изменения цен</a></details><details class="mail-tools"><summary>Проверка почтовой отправки</summary><p id="mailStatus"></p><p><button id="mailCheck">Проверить подключение почты</button> <button id="mailTest">Отправить пробное письмо себе</button></p></details>
 </section>
 <section id="bootstrap" hidden><h2>Личный аккаунт владельца</h2><form data-action="bootstrap"><label>Ваша почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Создать мой аккаунт</button></form></section>
 </main><dialog id="accessDialog" aria-labelledby="accessTitle"><h2 id="accessTitle">Отключить доступ?</h2><p id="accessDescription"></p><form method="dialog"><button value="cancel" autofocus>Отмена</button><button class="danger" value="confirm">Отключить доступ</button></form></dialog><script>
@@ -133,7 +133,7 @@ async function priceRequest(action,method='GET'){
 function priceStatus(last,job){
  const next=new Date();next.setUTCHours(21,0,0,0);if(next<=new Date())next.setUTCDate(next.getUTCDate()+1);
  const format=d=>new Date(d).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'});
- const parts=['Следующий запуск по расписанию '+format(next)+' МСК'];
+ el('priceDownload').hidden=!last;const parts=['Следующий запуск по расписанию '+format(next)+' МСК'];
  if(last)parts.push('Последняя сверка '+format(last.at)+' МСК','Проверено '+last.total+', обновлено '+last.updated+', повышений '+last.up+', снижений '+last.down+', ошибок '+last.errors+', без совпадения '+last.unmatched);
  if(job&&job.phase!=='done')parts.push(job.phase==='failed'?'Ошибка сверки. Повторите запуск.':'Идёт сверка: '+(job.cursor||0)+' из '+(job.totalIds||0));
  el('priceSummary').textContent=parts.join(' · ');

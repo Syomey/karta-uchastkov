@@ -53,7 +53,7 @@ async function execute(j){
  if(j.phase==='fetch'){
   const [page,targets]=await Promise.all([read(root+'/ids-'+Math.floor(j.cursor/3000)+'.json'),read(root+'/targets.json')]);
   const offset=j.cursor%3000;
-  const ids=page.data.slice(offset,offset+(j.batch||150));
+  const ids=page.data.slice(offset,offset+(j.batch||300));
   const result=await apiCall(process.env.TOPNLAB_API_KEY,'get-entities',{type:'realty',id:ids},true);
   const entities=result?.data||result;
   if(!entities||typeof entities!=='object'||!ids.length)throw Error('Некорректный пакет CRM');
@@ -132,6 +132,14 @@ export default async function handler(req,res){
   const saved=await read(path);let j=saved?.data,etag=saved?.etag;
   if(req.method==='GET'){
    const last=(await state()).data.priceSync||null;
+   if(req.query.action==='changes'&&last){
+    const detail=(await read(last.reportPath)).data;
+    const columns=['ID Topnlab','Кадастровый номер','Старая цена','Новая цена','Разница ₽','Разница %'];
+    const values=detail.changes.map(x=>[x.id,x.cad,x.old,x.price,x.delta,x.percent]);
+    res.setHeader('Content-Type','text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition','attachment; filename="topnlab-prices.csv"');
+    return res.send('\uFEFF'+[columns,...values].map(row=>row.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n'));
+   }
    if(req.query.action==='report'&&last){
     const detail=(await read(last.reportPath)).data;
     if(req.query.page!==undefined){
@@ -157,7 +165,7 @@ export default async function handler(req,res){
    await execute(j);j.failures=0;j.lastError=null;
   }catch(e){
    j.failures=(j.failures||0)+1;j.lastError=e.httpStatus?'CRM HTTP '+e.httpStatus:'Ошибка этапа '+j.phase;
-   if(j.phase==='fetch'&&j.failures===2)j.batch=Math.max(1,Math.floor((j.batch||150)/2));
+   if(j.phase==='fetch'&&j.failures===2)j.batch=Math.max(1,Math.floor((j.batch||300)/2));
    if(j.failures>=5){await save('sync/prices/'+j.run+'/failure-'+token()+'.json',{phase:j.phase,cursor:j.cursor,at:new Date().toISOString(),error:j.lastError});j.phase='failed';}
   }
   j.leaseUntil=0;j.nextCall=Date.now()+(j.failures?15000:6100);await save(path,j,lease.etag);
