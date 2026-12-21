@@ -1,0 +1,31 @@
+name: Daily Topnlab prices
+on:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: topnlab-prices
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Run private price reconciliation
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint=https://karta-uchastkov.vercel.app/api/prices
+          action=start
+          until false; do
+            jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=makrokarta-price-sync" | jq -er .value)
+            echo "::add-mask::$jwt"
+            result=$(curl --retry 4 --retry-all-errors --retry-delay 8 -fsS -X POST -H "Authorization: Bearer $jwt" "$endpoint?action=$action")
+            phase=$(jq -er .phase <<<"$result")
+            echo "Phase $phase; checked IDs $(jq -r '.cursor // 0' <<<"$result") / $(jq -r '.totalIds // 0' <<<"$result")"
+            case "$phase" in done) exit 0;; failed) exit 1;; esac
+            action=step
+            sleep 7
+          done

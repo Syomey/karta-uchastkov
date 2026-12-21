@@ -5,7 +5,7 @@ export const config = { matcher: "/:path*" };
 
 export default async function middleware(request) {
   const url=new URL(request.url);
-  if(url.pathname==='/api/auth'||url.pathname==='/account.html')return;
+  if(url.pathname==='/api/prices'||url.pathname==='/api/auth'||url.pathname==='/account.html')return;
   if(request.method==='GET'&&url.pathname==='/api/topnlab'&&url.searchParams.get('action')==='scheduled'&&process.env.CRON_SECRET&&request.headers.get('authorization')==='Bearer '+process.env.CRON_SECRET)return;
   if(["/assets/share.css","/assets/share.js"].includes(url.pathname) || url.pathname.startsWith("/assets/leaflet/") || url.pathname==="/share.html" || (url.pathname==="/api/registry" && url.searchParams.get("action")==="view")) return;
   const users = (process.env.MAP_USERS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -28,3 +28,4 @@ export default async function middleware(request) {
     headers: { "WWW-Authenticate": 'Basic realm="Karta uchastkov", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" }
   });
 }
+

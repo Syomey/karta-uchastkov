@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {comparePrices} from '../lib/price-sync.mjs';
+const a='90:12:040904:6918',b='90:12:040904:6919';
+const rows=[{id:'1',cad:a,price:200},{cad:b,price:200}];
+const cards=[{id:'1',cads:[a],sale:true,price:100},{id:'2',cads:[b],sale:true,price:300}];
+const calc=(r=rows,c=cards)=>comparePrices(r,c,'test');
+assert.deepEqual(calc().changes.map(x=>x.percent),[-50,50]);
+assert.equal(calc(rows,[...cards,{...cards[1],id:'3'}]).unmatched,1);
+assert.equal(calc(rows,[{...cards[0],price:0}]).errors,1);
+assert.equal(calc(rows,[{...cards[0],cads:[b]}]).updated,0);
+assert.equal(comparePrices(rows,cards,'test',false).updated,1);
+assert.equal(calc([{...rows[0],price:100}]).updated,0);
+console.log('PASS price matching and price changes');
