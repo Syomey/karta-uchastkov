@@ -11,7 +11,7 @@ concurrency:
 jobs:
   reconcile:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     steps:
       - name: Run private price reconciliation
         shell: bash
@@ -19,7 +19,7 @@ jobs:
           set -euo pipefail
           endpoint=https://karta-uchastkov.vercel.app/api/prices
           action=start
-          until false; do
+          while true; do
             jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=makrokarta-price-sync" | jq -er .value)
             echo "::add-mask::$jwt"
             result=$(curl --retry 4 --retry-all-errors --retry-delay 8 -fsS -X POST -H "Authorization: Bearer $jwt" "$endpoint?action=$action")

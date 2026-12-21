@@ -6,7 +6,8 @@ import {compactCard,comparePrices} from '../lib/price-sync.mjs';
 const path='sync/prices/current.json';
 const keys=createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'));
 async function save(key,data,etag){
- return put(key,JSON.stringify(data),{access:'private',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})});
+ const ephemeral=/\/(ids-\d+|targets|dry)\.json$/.test(key);
+ return put(key,JSON.stringify(data),{...(ephemeral?{ttlDays:7}:{}),access:'private',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})});
 }
 async function workflow(req){
  const bearer=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -165,7 +166,7 @@ export default async function handler(req,res){
    await execute(j);j.failures=0;j.lastError=null;
   }catch(e){
    j.failures=(j.failures||0)+1;j.lastError=e.httpStatus?'CRM HTTP '+e.httpStatus:'Ошибка этапа '+j.phase;
-   if(j.phase==='fetch'&&j.failures===2)j.batch=Math.max(1,Math.floor((j.batch||300)/2));
+   if(j.phase==='fetch'&&e.httpStatus>=500&&j.failures>=2&&(j.batch||300)>15){j.batch=Math.max(15,Math.floor((j.batch||300)/2));j.failures=1;}
    if(j.failures>=5){await save('sync/prices/'+j.run+'/failure-'+token()+'.json',{phase:j.phase,cursor:j.cursor,at:new Date().toISOString(),error:j.lastError});j.phase='failed';}
   }
   j.leaseUntil=0;j.nextCall=Date.now()+(j.failures?15000:6100);await save(path,j,lease.etag);
