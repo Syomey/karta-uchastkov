@@ -6,7 +6,7 @@ import {compactCard,comparePrices} from '../lib/price-sync.mjs';
 const path='sync/prices/current.json';
 const keys=createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'));
 async function save(key,data,etag){
- const ephemeral=/\/(ids-\d+|targets|dry)\.json$/.test(key);
+ const ephemeral=/\/dry\.json$/.test(key);
  return put(key,JSON.stringify(data),{...(ephemeral?{ttlDays:7}:{}),access:'private',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})});
 }
 async function workflow(req){
@@ -25,52 +25,32 @@ async function execute(j){
   if(!await read(j.backup))await save(j.backup,{registry:r.data,objects:merged(r.data)});
   j.phase='ids';return;
  }
- if(j.phase==='ids'){
-  const ids=await apiCall(process.env.TOPNLAB_API_KEY,'get-ids',{type:'realty',action:'sale'});
-  if(!Array.isArray(ids)||!ids.length||ids.some(x=>!/^\d+$/.test(String(x))))throw Error('Некорректный список ID CRM');
-  const backup=(await read(j.backup)).data;
-  j.ids=[...new Set([...ids.map(String),...backup.objects.map(x=>String(x.id||'')).filter(x=>/^\d+$/.test(x))])];
-  j.catalogCount=new Set(ids.map(String)).size;j.cursor=0;j.cards=[];j.missing=[];j.phase='fetch';return;
- }
  const root='sync/prices/'+j.run;
- if(j.phase==='fetch'&&j.ids){
-  // Partition the catalog once. Subsequent requests read only one page of IDs.
-  const backup=(await read(j.backup)).data.objects;
-  j.mapCount=backup.length;
-  const targets={ids:backup.map(x=>String(x.id||'')).filter(Boolean),cads:backup.map(x=>x.cad)};
-  const manifestKey=root+'/targets.json';
-  if(!await read(manifestKey))await save(manifestKey,targets);
-  const pages=await Promise.allSettled(Array.from({length:Math.ceil(j.ids.length/3000)},async(_,i)=>{
-   const key=root+'/ids-'+i+'.json';
-   if(!await read(key))await save(key,j.ids.slice(i*3000,(i+1)*3000));
-  }));
-  if(pages.some(x=>x.status==='rejected'))throw Error('Не сохранён список ID');
-  const ids=new Set(targets.ids),cads=new Set(targets.cads);
-  j.received=j.cards.length;j.totalIds=j.ids.length;
-  j.catalogIncomplete=j.missing.some(id=>j.ids.indexOf(id)<j.catalogCount);
-  j.cards=j.cards.filter(card=>ids.has(card.id)||card.cads.some(c=>cads.has(c)));
-  delete j.ids;
+ // A job started by the former catalog-wide version has no ID list: rebuild it from the backup.
+ if(j.phase==='fetch'&&!Array.isArray(j.ids))j.phase='ids';
+ if(j.phase==='ids'){
+  // Only cards of map objects are requested, by their Topnlab IDs.
+  const objects=(await read(j.backup)).data.objects;
+  j.ids=[...new Set(objects.map(x=>String(x.id||'')).filter(x=>/^\d+$/.test(x)))];
+  if(!j.ids.length)throw Error('На карте нет объектов с ID Topnlab');
+  j.mapCount=objects.length;j.totalIds=j.ids.length;
+  j.cursor=0;j.received=0;j.cards=[];j.missing=[];j.phase='fetch';return;
  }
  if(j.phase==='fetch'){
-  const [page,targets]=await Promise.all([read(root+'/ids-'+Math.floor(j.cursor/3000)+'.json'),read(root+'/targets.json')]);
-  const offset=j.cursor%3000;
-  const ids=page.data.slice(offset,offset+(j.batch||300));
+  const ids=j.ids.slice(j.cursor,j.cursor+(j.batch||300));
   const result=await apiCall(process.env.TOPNLAB_API_KEY,'get-entities',{type:'realty',id:ids},true);
   const entities=result?.data||result;
   if(!entities||typeof entities!=='object'||!ids.length)throw Error('Некорректный пакет CRM');
-  const wanted=new Set(targets.data.ids),cads=new Set(targets.data.cads);
   const batch=[],missing=[];
   for(const id of ids){
    const e=entities[id];
    if(!e){missing.push(id);continue;}
    if(String(e.id)!==id)throw Error('Несоответствие ID в пакете');
-   const card=compactCard(e);
-   if(wanted.has(id)||card.cads.some(c=>cads.has(c)))batch.push(card);
+   batch.push(compactCard(e));
   }
-  j.catalogIncomplete ||= missing.some(id=>j.cursor+ids.indexOf(id)<j.catalogCount);
   j.cards.push(...batch);j.missing.push(...missing);
-  j.received+=ids.length-missing.length;j.cursor+=ids.length;
-  if(j.cursor===j.totalIds)j.phase='dry';
+  j.received+=batch.length;j.cursor+=ids.length;
+  if(j.cursor===j.totalIds){delete j.ids;j.phase='dry';}
   return;
  }
  if(j.phase==='verify'){
@@ -83,7 +63,7 @@ async function execute(j){
    j.second.push(...batch);j.verified+=ids.length;return;
   }
   const r=await state(),rows=merged(r.data),latest=new Map(j.second.map(x=>[x.id,x]));
-  const verified=comparePrices(rows,j.cards.map(card=>latest.get(card.id)||{...card,sale:false}),new Date().toISOString(),!j.catalogIncomplete);
+  const verified=comparePrices(rows,j.cards.map(card=>latest.get(card.id)||{...card,sale:false}),new Date().toISOString());
   const check={at:new Date().toISOString(),received:j.second.length,remaining:verified.updated,matched:verified.matched,unmatched:verified.unmatched,errors:verified.errors};
   const key=root+'/verification-'+token()+'.json';
   await save(key,{...check,changes:verified.changes,skipped:verified.skipped});
@@ -92,7 +72,7 @@ async function execute(j){
   j.report=r.data.priceSync;j.phase='done';return;
  }
  const r=await state(),rows=merged(r.data),at=new Date().toISOString();
- const report=comparePrices(rows,j.cards,at,!j.catalogIncomplete);
+ const report=comparePrices(rows,j.cards,at);
  if(!report.matched||j.received+j.missing.length!==j.totalIds)throw Error('Сверка неполна');
  report.received=j.received;
  if(j.phase==='dry'){
@@ -110,7 +90,7 @@ async function execute(j){
   if(!checked||checked.id!==change.id||checked.price!==change.price||!baseline||Number(baseline.price)!==Number(change.old))throw Error('Реестр изменился во время проверки. Требуется новая сверка.');
   r.data.overrides[change.cad]={...r.data.overrides[change.cad],price:change.price,priceSource:'topnlab'};
  }
- const remaining=comparePrices(merged(r.data),j.cards,at,!j.catalogIncomplete).updated;
+ const remaining=comparePrices(merged(r.data),j.cards,at).updated;
  if(remaining)throw Error('Контрольная сверка не пройдена');
  const {changes,skipped,...counts}=report;
  const reportPath=root+'/result-'+token()+'.json';
